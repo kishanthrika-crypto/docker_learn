@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XOXO Game</title>
+<style>
+  :root { --bg:#21453a; --ink:#f4f6ee; --x:#ffd45c; --o:#ff9eb0; --line:#a9c4b8; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { min-height:100vh; display:grid; place-items:center; padding:20px;
+         background:var(--bg); color:var(--ink);
+         font-family:"Comic Sans MS","Chalkboard SE",cursive; text-align:center; }
+  main { width:min(360px,100%); }
+  h1 { font-size:3rem; }
+  .score { display:flex; justify-content:space-between; margin:14px 0; }
+  #status { font-size:1.3rem; margin-bottom:14px; }
+  #board { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; background:var(--line); }
+  .cell { aspect-ratio:1; border:0; background:var(--bg); color:var(--ink);
+          font:bold 3.5rem inherit; font-family:inherit; font-size:3.5rem; cursor:pointer; }
+  .cell.X { color:var(--x); }
+  .cell.O { color:var(--o); }
+  .cell.win { background:#356a5a; }
+  .controls { display:flex; gap:10px; margin-top:18px; }
+  .controls button { flex:1; padding:10px; font-family:inherit; font-size:1rem; cursor:pointer;
+                     background:transparent; color:var(--ink); border:2px solid var(--line); border-radius:8px; }
+  button:focus-visible { outline:3px solid var(--x); outline-offset:-3px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>XOXO</h1>
+  <div class="score">
+    <span>X: <b id="sx">0</b></span>
+    <span>Draws: <b id="sd">0</b></span>
+    <span>O: <b id="so">0</b></span>
+  </div>
+  <p id="status" aria-live="polite"></p>
+  <div id="board"></div>
+  <div class="controls">
+    <button id="restart">New round</button>
+    <button id="mode">Play vs computer</button>
+  </div>
+</main>
+
+<script>
+const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const boardEl = document.getElementById('board');
+const statusEl = document.getElementById('status');
+const modeBtn = document.getElementById('mode');
+const score = { X:0, O:0, D:0 };
+let board, turn, over, vsCpu = false, timer;
+
+const cells = Array.from({ length:9 }, (_, i) => {
+  const b = document.createElement('button');
+  b.addEventListener('click', () => {
+    if (vsCpu && turn === 'O') return;   // wait for computer
+    play(i);
+  });
+  boardEl.appendChild(b);
+  return b;
+});
+
+function reset() {
+  clearTimeout(timer);
+  board = Array(9).fill('');
+  turn = 'X';
+  over = false;
+  cells.forEach((c, i) => {
+    c.textContent = '';
+    c.className = 'cell';
+    c.setAttribute('aria-label', 'Square ' + (i + 1));
+  });
+  statusEl.textContent = "X's turn";
+}
+
+function play(i) {
+  if (over || board[i]) return;
+  board[i] = turn;
+  cells[i].textContent = turn;
+  cells[i].classList.add(turn);
+  cells[i].setAttribute('aria-label', 'Square ' + (i + 1) + ': ' + turn);
+
+  const line = wins.find(w => w.every(n => board[n] === turn));
+  if (line) {
+    line.forEach(n => cells[n].classList.add('win'));
+    return finish(turn, turn + ' wins!');
+  }
+  if (board.every(Boolean)) return finish('D', "It's a draw");
+
+  turn = turn === 'X' ? 'O' : 'X';
+  statusEl.textContent = turn + "'s turn";
+  if (vsCpu && turn === 'O') timer = setTimeout(cpuMove, 400);
+}
+
+function finish(key, message) {
+  over = true;
+  score[key]++;
+  statusEl.textContent = message;
+  document.getElementById('sx').textContent = score.X;
+  document.getElementById('so').textContent = score.O;
+  document.getElementById('sd').textContent = score.D;
+}
+
+// Computer: win if possible, else block, else center, else random
+function cpuMove() {
+  const empty = board.map((v, i) => v ? null : i).filter(i => i !== null);
+  const finisher = p => empty.find(i =>
+    wins.some(w => w.includes(i) && w.every(n => n === i || board[n] === p)));
+  const move = finisher('O') ?? finisher('X') ??
+    (board[4] ? empty[Math.floor(Math.random() * empty.length)] : 4);
+  play(move);
+}
+
+document.getElementById('restart').addEventListener('click', reset);
+modeBtn.addEventListener('click', () => {
+  vsCpu = !vsCpu;
+  modeBtn.textContent = vsCpu ? 'Play with a friend' : 'Play vs computer';
+  score.X = score.O = score.D = 0;
+  ['sx','so','sd'].forEach(id => document.getElementById(id).textContent = 0);
+  reset();
+});
+
+reset();
+</script>
+</body>
+</html>
